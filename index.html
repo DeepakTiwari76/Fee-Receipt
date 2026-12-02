@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Fee Receipt Generator</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- html2pdf.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <style>
+    /* Fixed Responsive Dimensions for Perfect A4 Output without Border Clipping */
+    .receipt-box {
+      width: 100%;
+      max-width: 700px;
+      margin: 0 auto;
+      box-sizing: border-box;
+      background-color: #ffffff;
+      border: 1px solid #d1d5db !important; /* Proper 4-sided outer border */
+    }
+
+    .institute-toggle {
+      display: inline-grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 9999px;
+      background: #e5e7eb;
+    }
+
+    .institute-toggle button {
+      min-width: 150px;
+      border-radius: 9999px;
+      padding: 8px 18px;
+      font-weight: 700;
+      color: #374151;
+      transition: all 0.2s ease;
+    }
+
+    .institute-toggle button.active {
+      color: #ffffff;
+      background: #1e3a8a;
+      box-shadow: 0 2px 8px rgba(30, 58, 138, 0.28);
+    }
+
+    /* Custom color for WingStar Academy */
+    .text-wingstar {
+      color: #03b6fc;
+    }
+  </style>
+</head>
+<body class="bg-gray-100 p-6">
+  <div class="max-w-[1400px] mx-auto mb-4 flex justify-center">
+    <div class="institute-toggle" aria-label="Select institute template">
+      <button type="button" id="flyhighToggle" class="active" onclick="switchInstitute('flyhigh')">Flyhigh Institute</button>
+      <button type="button" id="wingstarToggle" onclick="switchInstitute('wingstar')">WingStar Academy</button>
+    </div>
+  </div>
+  <div class="max-w-[1400px] mx-auto grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+    
+    <!-- LEFT FORM SECTION -->
+    <div class="bg-white p-6 rounded-lg shadow-md">
+      <h2 class="text-xl font-bold mb-4 text-blue-900">Enter Student Details</h2>
+      <form id="receiptForm" class="space-y-3" onsubmit="event.preventDefault();">
+        <div>
+          <label class="block text-sm font-medium">Receipt Date</label>
+          <input type="date" id="inputDate" class="w-full border p-2 rounded" oninput="updatePreview()">
+        </div>
+        <div>
+          <label class="block text-sm font-medium">Student Name</label>
+          <input type="text" id="inputName" placeholder="Shivansh Mishra" class="w-full border p-2 rounded" oninput="updatePreview()" required>
+        </div>
+        <div>
+          <label class="block text-sm font-medium">Father's Name</label>
+          <input type="text" id="inputFather" placeholder="Awadhesh Mishra" class="w-full border p-2 rounded" oninput="updatePreview()" required>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-sm font-medium">Mobile No.</label>
+            <input type="text" id="inputMobile" placeholder="9050478968" class="w-full border p-2 rounded" oninput="updatePreview()" required>
+          </div>
+          <div>
+            <label class="block text-sm font-medium">Alt Mobile No.</label>
+            <input type="text" id="inputAltMobile" placeholder="9050478968" class="w-full border p-2 rounded" oninput="updatePreview()">
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-medium">Payment Type / Installment</label>
+          <input type="text" id="inputPaymentType" placeholder="EMI 1st (Half)" class="w-full border p-2 rounded" oninput="updatePreview()">
+        </div>
+        <div>
+          <label class="block text-sm font-medium">Address</label>
+          <textarea id="inputAddress" rows="2" class="w-full border p-2 rounded" oninput="updatePreview()"></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-sm font-medium">Course Name</label>
+            <input type="text" id="inputCourse" placeholder="Operation Management" class="w-full border p-2 rounded" oninput="updatePreview()" required>
+          </div>
+          <div>
+            <label class="block text-sm font-medium">Duration</label>
+            <input type="text" id="inputDuration" placeholder="2(Months)" class="w-full border p-2 rounded" oninput="updatePreview()">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-sm font-medium">Amount (Rs.)</label>
+            <input type="text" id="inputAmount" placeholder="8,000/-" class="w-full border p-2 rounded" oninput="updatePreview()" required>
+          </div>
+          <div>
+            <label class="block text-sm font-medium">Amount in Words</label>
+            <input type="text" id="inputAmountWords" placeholder="Eight Thousand Rupees Only/-" class="w-full border p-2 rounded" oninput="updatePreview()">
+          </div>
+        </div>
+
+        <!-- BUTTONS SECTION -->
+        <div class="grid grid-cols-2 gap-3 mt-4">
+          <button type="button" onclick="updatePreview()" class="w-full bg-blue-800 text-white py-2.5 rounded font-semibold hover:bg-blue-900 transition">
+            Generate Preview
+          </button>
+          <button type="button" onclick="downloadPDF()" class="w-full bg-green-600 text-white py-2.5 rounded font-semibold hover:bg-green-700 transition">
+            Download PDF
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- RIGHT RECEIPT TEMPLATE -->
+    <div class="bg-white p-4 rounded-lg shadow-md border overflow-x-auto">
+      <div id="receiptTemplate" class="receipt-box p-6 rounded">
+        
+        <!-- 1. Top Logo Section -->
+        <div class="flex justify-center mb-2">
+          <img id="instituteLogo" src="images/logo.png" alt="Flyhigh Institute Logo" class="h-16 w-auto object-contain">
+        </div>
+
+        <!-- 2. Admission Receipt Heading -->
+        <div class="text-center mb-3">
+          <h2 class="text-lg font-extrabold tracking-wide uppercase text-blue-900 border-b-2 border-blue-900 inline-block pb-0.5">
+            Admission Receipt
+          </h2>
+        </div>
+
+        <!-- 3. Header Info -->
+        <div class="flex justify-between items-end border-b pb-2 mb-3">
+          <div>
+            <h1 class="text-xl font-bold">
+              <span id="instituteNamePrimary" class="text-blue-900">FLYHIGH</span>
+              <span id="instituteNameSecondary" class="text-amber-500">INSTITUTE</span>
+            </h1>
+            <p class="text-[11px] text-gray-600 mt-0.5">Address: <span id="instituteAddress">Office No.B-108, Kakadev, Kanpur - 208025</span></p>
+          </div>
+          <div class="text-right">
+            <p class="text-xs font-bold text-gray-800">Date: <span id="outDate">2026-09-28</span></p>
+          </div>
+        </div>
+
+        <!-- Details Table / Grid -->
+        <div class="space-y-2 text-xs">
+          <div class="flex border-b pb-1">
+            <span class="w-1/3 text-gray-600 font-medium">Name of Student:</span>
+            <span class="w-2/3 font-bold text-gray-900" id="outName">-</span>
+          </div>
+          <div class="flex border-b pb-1">
+            <span class="w-1/3 text-gray-600 font-medium">Name of Father:</span>
+            <span class="w-2/3 text-gray-800" id="outFather">-</span>
+          </div>
+          <div class="flex border-b pb-1">
+            <span class="w-1/3 text-gray-600 font-medium">Mobile No:</span>
+            <span class="w-2/3 text-gray-800" id="outMobile">-</span>
+          </div>
+          <div class="flex border-b pb-1">
+            <span class="w-1/3 text-gray-600 font-medium">Payment Installment:</span>
+            <span class="w-2/3 text-gray-800" id="outPaymentType">-</span>
+          </div>
+          <div class="flex border-b pb-1">
+            <span class="w-1/3 text-gray-600 font-medium">Address:</span>
+            <span class="w-2/3 text-gray-800" id="outAddress">-</span>
+          </div>
+          <div class="flex border-b pb-1">
+            <span class="w-1/3 text-gray-600 font-medium">Course Name:</span>
+            <span class="w-2/3 font-bold text-gray-900" id="outCourse">-</span>
+          </div>
+          <div class="flex border-b pb-1">
+            <span class="w-1/3 text-gray-600 font-medium">Duration of Course:</span>
+            <span class="w-2/3 text-gray-800" id="outDuration">-</span>
+          </div>
+          <div class="flex border-b pb-1">
+            <span class="w-1/3 text-gray-600 font-medium">Sum of Rupees:</span>
+            <span class="w-2/3 font-bold text-gray-900" id="outAmountWords">-</span>
+          </div>
+          <div class="flex border-b py-1.5 bg-gray-50 px-2 rounded items-center">
+            <span class="w-1/3 text-gray-800 font-bold">Amount Paid:</span>
+            <span class="w-2/3 text-base font-extrabold text-blue-900" id="outAmount">Rs. 0/-</span>
+          </div>
+        </div>
+
+        <!-- Footer & Signature -->
+        <div class="mt-6 flex justify-between items-end border-t pt-3">
+  <div class="text-[11px] text-black font-medium space-y-0.5">
+    <p>Visit us: <a id="footerWebsite" href="https://Flyhighinstitute.org" target="_blank" class="text-blue-600 underline font-semibold">Flyhighinstitute.org</a></p>
+    <p>Mail us: <a id="footerEmail" href="mailto:Flyhighinstitute.edu@gmail.com" class="text-blue-600 underline font-semibold">Flyhighinstitute.edu@gmail.com</a></p>
+    <p>Contact us: <span id="footerPhone" class="font-bold text-gray-900">+91-8586036068</span></p>
+  </div>
+  <div class="text-center flex flex-col items-center">
+    <p class="font-bold text-xs text-black">
+      <span id="footerNamePrimary" class="text-blue-900">Flyhigh</span> <span id="footerNameSecondary" class="text-amber-500">Institute</span>
+    </p>
+    
+    <!-- Stamp Image Tag -->
+    <img id="instituteStamp" src="images/Stamp kanpur.png" alt="Flyhigh Institute Stamp" class="w-24 h-24 my-1 object-contain">
+    
+    <p class="text-[11px] border-t border-gray-400 px-4 pt-0.5 text-black font-semibold">Authorized Signature</p>
+  </div>
+</div>
+
+        <!-- Bottom Note -->
+        <div class="mt-4 pt-2 border-t border-gray-200">
+          <p class="text-[9px] text-gray-500 leading-tight text-center font-medium">
+            Note: All fees payable here under shall be paid on due dates. Fees paid shall not be refundable under any circumstances.
+          </p>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // Live preview update function
+    function updatePreview() {
+      const dateVal = document.getElementById('inputDate').value;
+      document.getElementById('outDate').innerText = dateVal ? dateVal : '2026-09-28';
+      
+      document.getElementById('outName').innerText = document.getElementById('inputName').value || '-';
+      document.getElementById('outFather').innerText = document.getElementById('inputFather').value || '-';
+      
+      const mobile = document.getElementById('inputMobile').value;
+      const altMobile = document.getElementById('inputAltMobile').value;
+      document.getElementById('outMobile').innerText = mobile + (altMobile ? ' / ' + altMobile : '');
+      
+      document.getElementById('outPaymentType').innerText = document.getElementById('inputPaymentType').value || '-';
+      document.getElementById('outAddress').innerText = document.getElementById('inputAddress').value || '-';
+      document.getElementById('outCourse').innerText = document.getElementById('inputCourse').value || '-';
+      document.getElementById('outDuration').innerText = document.getElementById('inputDuration').value || '-';
+      document.getElementById('outAmountWords').innerText = document.getElementById('inputAmountWords').value || '-';
+      
+      const amt = document.getElementById('inputAmount').value;
+      document.getElementById('outAmount').innerText = amt ? 'Rs. ' + (amt.includes('/-') ? amt : amt + '/-') : 'Rs. 0/-';
+    }
+
+    // Exact Fit PDF download function
+    function downloadPDF() {
+      updatePreview();
+      
+      const element = document.getElementById('receiptTemplate');
+      const studentName = document.getElementById('inputName').value || 'Student';
+      const instituteName = currentInstitute === 'wingstar' ? 'WingStar_Academy' : 'Flyhigh_Institute';
+
+      const opt = {
+        margin:       [10, 10, 10, 10],
+        filename:     instituteName + '_Fee_Receipt_' + studentName.trim().replace(/\s+/g, '_') + '.pdf',
+        image:        { type: 'jpeg', quality: 0.98 },
+        html2canvas:  { scale: 2, useCORS: true, scrollY: 0 },
+        jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+      };
+
+      html2pdf().set(opt).from(element).save();
+    }
+
+    // Institute switcher functionality
+    let currentInstitute = 'flyhigh';
+
+    const instituteTemplates = {
+      flyhigh: {
+        logo: 'images/logo.png',
+        logoAlt: 'Flyhigh Institute Logo',
+        stamp: 'images/Stamp kanpur.png',
+        stampAlt: 'Flyhigh Institute Stamp',
+        namePrimary: 'FLYHIGH',
+        nameSecondary: 'INSTITUTE',
+        footerPrimary: 'Flyhigh',
+        footerSecondary: 'Institute',
+        address: 'Office No.B-108, Kakadev, Kanpur - 208025',
+        website: 'https://Flyhighinstitute.org',
+        websiteText: 'Flyhighinstitute.org',
+        email: 'Flyhighinstitute.edu@gmail.com',
+        phone: '+91-8586036068'
+      },
+      wingstar: {
+        logo: 'images/Winglogo.png',
+        logoAlt: 'WingStar Academy Logo',
+        stamp: 'images/WingStar Academy Mathura Seal.png',
+        stampAlt: 'WingStar Academy Mathura Seal',
+        namePrimary: 'WINGSTAR',
+        nameSecondary: 'ACADEMY',
+        footerPrimary: 'WingStar',
+        footerSecondary: 'Academy',
+        address: 'NH 2, Krishna Nagar, Mathura, Uttar Pradesh',
+        website: 'https://wingstaracademy.com',
+        websiteText: 'wingstaracademy.com',
+        email: 'info@wingstaracademy.com',
+        phone: '9355435695'
+      }
+    };
+
+    function switchInstitute(type) {
+      currentInstitute = instituteTemplates[type] ? type : 'flyhigh';
+      const template = instituteTemplates[currentInstitute];
+      const isFlyhigh = currentInstitute === 'flyhigh';
+
+      document.getElementById('flyhighToggle').classList.toggle('active', isFlyhigh);
+      document.getElementById('wingstarToggle').classList.toggle('active', !isFlyhigh);
+
+      const logo = document.getElementById('instituteLogo');
+      logo.src = template.logo;
+      logo.alt = template.logoAlt;
+      logo.style.height = isFlyhigh ? '5rem' : '7rem';
+
+      const stamp = document.getElementById('instituteStamp');
+      stamp.src = template.stamp;
+      stamp.alt = template.stampAlt;
+
+      document.getElementById('instituteNamePrimary').textContent = template.namePrimary;
+      document.getElementById('instituteNameSecondary').textContent = template.nameSecondary;
+      document.getElementById('footerNamePrimary').textContent = template.footerPrimary;
+      document.getElementById('footerNameSecondary').textContent = template.footerSecondary;
+
+      const secondaryColor = isFlyhigh ? '#f59e0b' : '#03b6fc';
+      document.getElementById('instituteNameSecondary').style.color = secondaryColor;
+      document.getElementById('footerNameSecondary').style.color = secondaryColor;
+
+      document.getElementById('instituteAddress').textContent = template.address;
+      document.getElementById('footerWebsite').href = template.website;
+      document.getElementById('footerWebsite').textContent = template.websiteText;
+      document.getElementById('footerEmail').href = 'mailto:' + template.email;
+      document.getElementById('footerEmail').textContent = template.email;
+      document.getElementById('footerPhone').textContent = template.phone;
+
+      updatePreview();
+    }
+
+    // Run on initial page load
+    window.onload = function () {
+      switchInstitute('flyhigh');
+    };
+  </script>
+</body>
+</html>
